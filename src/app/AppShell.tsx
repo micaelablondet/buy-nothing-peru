@@ -25,7 +25,6 @@ export function AppShell() {
     null,
   );
   const menuId = useId();
-  const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -57,21 +56,12 @@ export function AppShell() {
         menuButtonRef.current?.focus();
       }
     };
-    const onPointer = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (
-        menuRef.current?.contains(target) ||
-        menuButtonRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setMenuOpen(false);
-    };
+    // Outside taps close the menu through the backdrop below, not a document
+    // mouse listener: on iPhone that listener grey-flashes the whole screen
+    // on every tap (WebKit bug 188362, DEC-35).
     document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onPointer);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onPointer);
     };
   }, [menuOpen]);
 
@@ -173,7 +163,15 @@ export function AppShell() {
 
           {menuOpen ? (
             <div
-              ref={menuRef}
+              className="app-shell__menu-backdrop"
+              aria-hidden="true"
+              data-testid="menu-backdrop"
+              onClick={() => setMenuOpen(false)}
+            />
+          ) : null}
+
+          {menuOpen ? (
+            <div
               id={menuId}
               className="app-shell__menu"
               role="navigation"

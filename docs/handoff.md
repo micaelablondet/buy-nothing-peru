@@ -4,6 +4,37 @@ Newest entry on top. Read this when you pick up the project; add a new entry whe
 
 ---
 
+## 2026-11-30 — No dark flash from the menu or Términos (DEC-35)
+
+**Stage:** Branch `fix-no-dark-flash`.
+
+### Spec
+- Mica saw a black screen flash on iPhone and desktop around the header menu
+  and Términos. Causes found:
+  1. "← Volver" on Términos / Privacidad always went to `/entrar`. For a
+     signed-in user, `/entrar` showed its loading state on the dark body, then
+     reloaded the whole app (`goAfterAuth`), so the screen went dark.
+  2. `html` / `body` / `#root` were painted dark ink, so any reload, cold start
+     or iOS overscroll showed near-black.
+  3. While the menu was open, `AppShell` listened for `mousedown` on
+     `document`. On iPhone that makes Safari grey out the whole screen on taps
+     (WebKit bug 188362).
+
+### Done
+- Cream page base; the dark desk stays only around the phone frame at 431–767px.
+- `-webkit-tap-highlight-color: transparent` on `html`.
+- Menu outside tap closes through `.app-shell__menu-backdrop`; Escape unchanged.
+  A tap outside the open menu now only closes it (it no longer also opens what
+  was under the tap).
+- New `src/components/LegalBackLink.tsx`: history back, fallback `/entrar`.
+- e2e `e2e/no-dark-flash.spec.ts` (7 tests; 5 fail on the old code).
+
+### Next owner
+Check on a real iPhone (home-screen app) and on desktop: open and close the
+menu, Términos → Volver, Privacidad → Volver. Done means seen on a device.
+
+---
+
 ## 2026-11-18 — README for reviewers and portfolio
 
 **Stage:** Branch `docs-readme-delivery`.

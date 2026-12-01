@@ -1,12 +1,10 @@
-import { Link } from "react-router-dom";
+import { LegalBackLink } from "@/components/LegalBackLink";
 import { copy } from "@/copy/es-PE";
 
 export function LegalPrivacyPage() {
   return (
     <article className="legal">
-      <Link to="/entrar" className="legal__back">
-        ← {copy.legal.back}
-      </Link>
+      <LegalBackLink />
       <h1>{copy.legal.privacyTitle}</h1>
       <p>{copy.legal.privacyIntro}</p>
       <h2>{copy.legal.privacyWhatTitle}</h2>
