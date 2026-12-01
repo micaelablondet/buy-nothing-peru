@@ -16,6 +16,15 @@ textarea {
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
 }
 
+/* Dark "desk" around the 430px phone frame, only on mid-width screens and only
+   while the frame is on screen (DEC-35: the base stays cream). */
+@media (min-width: 26.9375rem) and (max-width: 47.99rem) {
+  body:has(.phone-frame),
+  #root:has(.phone-frame) {
+    background: var(--color-ink);
+  }
+}
+
 @media (min-width: 48rem) {
   .phone-frame {
     max-width: none;
@@ -402,6 +411,17 @@ a.app-shell__brand:focus-visible {
   background: var(--color-surface-elevated);
   border-bottom: 1px solid var(--color-ink);
   box-shadow: 0 var(--space-2) var(--space-4) rgb(0 0 0 / 0.06);
+}
+
+/* Invisible full-screen catcher behind the open menu: a tap outside closes it.
+   z-index -1 inside the header's stacking context keeps it above the page and
+   the nav, but under the header's own buttons and the menu (DEC-35). */
+.app-shell__menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .app-shell__menu-link {
