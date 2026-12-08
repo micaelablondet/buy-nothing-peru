@@ -34,7 +34,7 @@ docs/                    SRD, decisions, handoff, feature plan, setup, ADRs, Cur
 - Stack: Cloudflare Workers + Hono (TypeScript), React + Vite, D1, R2, GitHub Actions. If you want a different option, write a short ADR in `docs/adr/` and **wait for approval**.
 - Use **migrations** (SQL files in `migrations/`, committed) for every schema change. Never change the database by hand.
 - Post and response **status changes go through the state machines** in `worker/domain` (`postStateMachine`, `responseStateMachine`), including admin removal. Never write a status directly from a route or a component. The legal transitions are in `docs/SRD.md` 7.3 and 7.4.
-- Cron jobs (post expiry, 48h nudge) live in `barrio` only and must be **idempotent**.
+- Cron jobs (48h nudge) live in `barrio` only and must be **idempotent**. Posts never expire (DEC-36): do not add an expiry job without a new decision.
 - Secrets and personal data live only in Cloudflare secrets (`wrangler secret put`) or `.dev.vars` locally. **The repo is public:** never commit secrets, tokens, `.env` / `.dev.vars` files, or personal data such as emails. This includes `wrangler.toml`.
 - Never hard-code a hostname. Use `APP_BASE_URL`.
 - From M10, each Worker has its own config, secrets and deploy command. Local dev runs both Workers against one shared local D1 state.

@@ -5,6 +5,7 @@ export type PostStatus =
   | "chosen"
   | "delivered"
   | "withdrawn"
+  /** Legacy (DEC-36): no longer produced; posts made before DEC-36 may still have it. */
   | "expired"
   | "removed"
   | "closed";
@@ -12,7 +13,6 @@ export type PostStatus =
 export type PostTransition =
   | "choose"
   | "deliver"
-  | "expire"
   | "withdraw"
   | "remove"
   | "close_stale_chosen";
@@ -20,7 +20,6 @@ export type PostTransition =
 const ALLOWED: Record<PostTransition, ReadonlyArray<PostStatus>> = {
   choose: ["open"],
   deliver: ["chosen"],
-  expire: ["open"],
   withdraw: ["open", "chosen"],
   remove: ["open", "chosen", "delivered", "withdrawn", "expired", "closed"],
   close_stale_chosen: ["chosen"],
@@ -29,7 +28,6 @@ const ALLOWED: Record<PostTransition, ReadonlyArray<PostStatus>> = {
 const RESULT: Record<PostTransition, PostStatus> = {
   choose: "chosen",
   deliver: "delivered",
-  expire: "expired",
   withdraw: "withdrawn",
   remove: "removed",
   close_stale_chosen: "closed",
@@ -43,7 +41,8 @@ export function canTransition(
   from: PostStatus,
   transition: PostTransition,
 ): boolean {
-  return ALLOWED[transition].includes(from);
+  // Unknown transition names (e.g. the retired "expire", DEC-36) are illegal.
+  return ALLOWED[transition]?.includes(from) ?? false;
 }
 
 export function applyPostTransition(
@@ -59,12 +58,4 @@ export function applyPostTransition(
     to: RESULT[transition],
     transition,
   };
-}
-
-/** POST-06: open posts past expires_at become expired. */
-export function shouldExpire(status: PostStatus, expiresAt: string | null, nowIso: string): boolean {
-  if (status !== "open" || !expiresAt) {
-    return false;
-  }
-  return expiresAt <= nowIso;
 }

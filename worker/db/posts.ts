@@ -1,7 +1,6 @@
 import { DEFAULT_POST_CATEGORY } from "../domain/categories";
 import {
   applyPostTransition,
-  shouldExpire,
   type PostStatus,
 } from "../domain/postStateMachine";
 
@@ -16,6 +15,7 @@ export type PostRow = {
   district_id: string;
   neighborhood_id: string | null;
   created_at: string;
+  /** Always NULL since DEC-36 (posts never expire). Column kept for old rows. */
   expires_at: string | null;
   chosen_response_id: string | null;
   chosen_at: string | null;
@@ -49,7 +49,6 @@ export type PhotoRow = {
 
 const TITLE_MAX = 60;
 const DESCRIPTION_MAX = 500;
-const POST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function validatePostInput(input: {
   type: string;
@@ -97,10 +96,8 @@ export async function createPost(
     nowIso: string;
   },
 ): Promise<PostRow> {
-  const expiresAt = new Date(
-    new Date(input.nowIso).getTime() + POST_TTL_MS,
-  ).toISOString();
-
+  // DEC-36: posts never expire. An open post leaves the feed only when the
+  // owner chooses someone, withdraws it, or an admin removes it.
   const statements = [
     db
       .prepare(
@@ -108,7 +105,7 @@ export async function createPost(
            id, author_id, type, status, title, description, category, district_id,
            neighborhood_id, created_at, expires_at, chosen_response_id, delivered_at,
            withdrawn_at, chosen_at
-         ) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL)`,
+         ) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL)`,
       )
       .bind(
         input.id,
@@ -120,7 +117,6 @@ export async function createPost(
         input.districtId,
         input.neighborhoodId,
         input.nowIso,
-        expiresAt,
       ),
     ...input.photos.map((photo) =>
       db
@@ -343,43 +339,6 @@ export async function setDiscAnswer(
     return { ok: false, error: "not_found" };
   }
   return { ok: true, post: updated };
-}
-
-/** Idempotent expiry job (POST-06). Returns expired post ids for ANLY-01. */
-export async function expireOpenPosts(
-  db: D1Database,
-  nowIso: string,
-): Promise<{ expired: number; ids: string[] }> {
-  const candidates = await db
-    .prepare(
-      `SELECT id, status, expires_at FROM posts WHERE status = 'open' AND expires_at IS NOT NULL AND expires_at <= ?`,
-    )
-    .bind(nowIso)
-    .all<{ id: string; status: PostStatus; expires_at: string | null }>();
-
-  let expired = 0;
-  const ids: string[] = [];
-  for (const row of candidates.results ?? []) {
-    if (!shouldExpire(row.status, row.expires_at, nowIso)) {
-      continue;
-    }
-    const next = applyPostTransition(row.status, "expire");
-    if (!next.ok) {
-      continue;
-    }
-    const result = await db
-      .prepare(
-        `UPDATE posts SET status = ?
-         WHERE id = ? AND status = 'open'`,
-      )
-      .bind(next.to, row.id)
-      .run();
-    if ((result.meta.changes ?? 0) > 0) {
-      expired += 1;
-      ids.push(row.id);
-    }
-  }
-  return { expired, ids };
 }
 
 export function publicAuthorName(row: PostRow): string {

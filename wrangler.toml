@@ -41,6 +41,6 @@ APP_BASE_URL = "https://barrio.mica-ea3.workers.dev"
 # Never set DEV_STUB_AUTH in production secrets. Stub auth is gated off when
 # ENVIRONMENT=production (see worker/lib/stubAuth.ts).
 
-# POST-06: expire open posts past expires_at (idempotent)
+# NOTIF-04: hourly 48h nudge job (idempotent). Posts never expire (DEC-36).
 [triggers]
 crons = ["0 * * * *"]

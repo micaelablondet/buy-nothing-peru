@@ -2,19 +2,16 @@ import { describe, expect, it } from "vitest";
 import {
   applyPostTransition,
   canTransition,
-  shouldExpire,
+  type PostTransition,
 } from "./postStateMachine";
 
 describe("postStateMachine (docs/SRD.md §7.3)", () => {
-  it("allows open → chosen / expired / withdrawn / removed", () => {
+  it("allows open → chosen / withdrawn / removed", () => {
     expect(applyPostTransition("open", "choose")).toEqual({
       ok: true,
       from: "open",
       to: "chosen",
       transition: "choose",
-    });
-    expect(applyPostTransition("open", "expire")?.ok && applyPostTransition("open", "expire")).toMatchObject({
-      to: "expired",
     });
     expect(applyPostTransition("open", "withdraw")).toMatchObject({ to: "withdrawn" });
     expect(canTransition("open", "remove")).toBe(true);
@@ -28,22 +25,19 @@ describe("postStateMachine (docs/SRD.md §7.3)", () => {
     });
   });
 
-  it("rejects illegal transitions (POST-05/06)", () => {
-    expect(applyPostTransition("chosen", "expire").ok).toBe(false);
+  it("rejects illegal transitions (POST-05)", () => {
     expect(applyPostTransition("delivered", "withdraw").ok).toBe(false);
     expect(applyPostTransition("expired", "choose").ok).toBe(false);
     expect(applyPostTransition("open", "deliver").ok).toBe(false);
   });
 
-  it("shouldExpire only for open past expires_at", () => {
-    expect(shouldExpire("open", "2026-11-01T00:00:00.000Z", "2026-11-08T00:00:00.000Z")).toBe(
-      true,
-    );
-    expect(shouldExpire("chosen", "2026-11-01T00:00:00.000Z", "2026-11-08T00:00:00.000Z")).toBe(
-      false,
-    );
-    expect(shouldExpire("open", "2026-11-20T00:00:00.000Z", "2026-11-08T00:00:00.000Z")).toBe(
-      false,
-    );
+  it("has no expire transition: open posts never expire (DEC-36)", () => {
+    expect(canTransition("open", "expire" as PostTransition)).toBe(false);
+    expect(applyPostTransition("open", "expire" as PostTransition).ok).toBe(false);
+  });
+
+  it("legacy expired posts can only be removed by an admin", () => {
+    expect(canTransition("expired", "remove")).toBe(true);
+    expect(canTransition("expired", "withdraw")).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ POST-02,Posts,Create Pido,Pido with title description and optional single photo;
 POST-03,Posts,Post detail,Detail screen with photos status age; no category,Neighbor,Must,Phase 0,M,SRD,POST-01,8.2,built,DEC-28
 POST-04,Posts,Feed cards,Regalos/Pidos tabs; card = photo title district first name hace…; no category chips; no barrio,Neighbor,Must,Phase 0,M,SRD,POST-01,8.2,built,DEC-28; DEC-31
 POST-05,Posts,Withdraw post,Owner withdraws while open or chosen,Giver / Asker,Must,Phase 0,S,SRD,POST-01,8.2,built,
-POST-06,Posts,Post expiry job,Open posts expire 7 days after creation (scheduled job),System,Must,Phase 0,S,SRD,POST-01,8.2,built,Idempotent cron
+POST-06,Posts,Posts never expire,Open posts stay open until chosen withdrawn or removed; no expiry job,System,Must,Phase 0,S,SRD,POST-01,8.2,built,DEC-36 replaces 7-day expiry
 POST-07,Posts,Mis publicaciones,List of the user's posts across all statuses,Neighbor,Should,Phase 0,S,SRD,POST-01,8.2,built,P1 in SRD; shipped in M2
 POST-08,Posts,Categories (retired),Retired DEC-28 — ID kept; no UI; DB column default Otros,Neighbor,—,Phase 0,—,SRD,POST-01,8.2,retired,DEC-28
 RESP-01,Responses,Response bottom sheet,Filled primary Me interesa / Yo tengo sheet with note name district; optional photo on Pido,Neighbor,Must,Phase 0,M,SRD,POST-03,8.3,built,
