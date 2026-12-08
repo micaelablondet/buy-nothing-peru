@@ -36,20 +36,29 @@ test.describe("12.2 rules", () => {
     expect((await detail.json()).status).toBe("withdrawn");
   });
 
-  test("expiry job expires open posts past expires_at", async ({ request }) => {
+  test("posts never expire (DEC-36)", async ({ request }) => {
     await stubSession(request, "user-mica");
-    const before = await request.get("/api/posts/post-to-expire");
-    expect(before.ok()).toBeTruthy();
-    expect((await before.json()).status).toBe("open");
 
+    // A post from two months ago with no choice is still open and findable.
+    const old = await request.get("/api/posts/post-old-open");
+    expect(old.ok()).toBeTruthy();
+    const oldBody = await old.json();
+    expect(oldBody.status).toBe("open");
+    expect(oldBody.expiresAt).toBeNull();
+
+    const search = await request.get("/api/search?q=vasos");
+    expect(search.ok()).toBeTruthy();
+    const ids = ((await search.json()).posts as { id: string }[]).map((p) => p.id);
+    expect(ids).toContain("post-old-open");
+
+    // New posts get no expiry date.
+    const postId = await createRegalo(request, `Sin vencimiento ${Date.now()}`);
+    const created = await request.get(`/api/posts/${postId}`);
+    expect((await created.json()).expiresAt).toBeNull();
+
+    // The old expiry job is gone.
     const job = await request.post("/api/jobs/expire-posts");
-    expect(job.ok()).toBeTruthy();
-    const result = await job.json();
-    expect(result.expired).toBeGreaterThanOrEqual(1);
-
-    const after = await request.get("/api/posts/post-to-expire");
-    expect(after.ok()).toBeTruthy();
-    expect((await after.json()).status).toBe("expired");
+    expect(job.ok()).toBeFalsy();
   });
 
   test("48h nudge fires once", async ({ request }) => {

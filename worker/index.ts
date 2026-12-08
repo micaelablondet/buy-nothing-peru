@@ -3,7 +3,6 @@ import { cors } from "hono/cors";
 import { buildGoogleAuthUrl, exchangeGoogleCode, googleConfigured } from "./auth/google";
 import { recordEvent } from "./db/events";
 import { findLatestActiveInviteCode } from "./db/invites";
-import { expireOpenPosts } from "./db/posts";
 import { runNudgeJob } from "./jobs/nudge";
 import {
   createUser,
@@ -433,25 +432,6 @@ registerPublicRoutes(app);
 registerReportRoutes(app);
 registerAdminRoutes(app);
 
-/** Dev/manual trigger for POST-06 expiry (also runs on cron). */
-app.post("/api/jobs/expire-posts", async (c) => {
-  if (c.env.ENVIRONMENT === "production") {
-    return c.json({ error: "not_available" }, 404);
-  }
-  const nowIso = new Date().toISOString();
-  const result = await expireOpenPosts(c.env.DB, nowIso);
-  for (const postId of result.ids) {
-    await recordEvent(c.env.DB, {
-      id: crypto.randomUUID(),
-      userId: null,
-      name: "post_expired",
-      props: { postId },
-      nowIso,
-    });
-  }
-  return c.json({ ok: true, expired: result.expired });
-});
-
 /** Dev/manual trigger for NOTIF-04 nudge. */
 app.post("/api/jobs/nudge", async (c) => {
   if (c.env.ENVIRONMENT === "production") {
@@ -567,24 +547,11 @@ export default {
     ctx: ExecutionContext,
   ) {
     const now = new Date().toISOString();
+    // DEC-36: no expiry job. Posts stay open until chosen, withdrawn or removed.
     ctx.waitUntil(
-      Promise.all([
-        expireOpenPosts(env.DB, now).then(async (result) => {
-          for (const postId of result.ids) {
-            await recordEvent(env.DB, {
-              id: crypto.randomUUID(),
-              userId: null,
-              name: "post_expired",
-              props: { postId },
-              nowIso: now,
-            });
-          }
-          console.log(`expireOpenPosts: ${result.expired}`);
-        }),
-        runNudgeJob(env, now).then((result) => {
-          console.log(`runNudgeJob: ${result.nudged}`);
-        }),
-      ]),
+      runNudgeJob(env, now).then((result) => {
+        console.log(`runNudgeJob: ${result.nudged}`);
+      }),
     );
   },
 };

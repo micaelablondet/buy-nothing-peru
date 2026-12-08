@@ -4,6 +4,44 @@ Newest entry on top. Read this when you pick up the project; add a new entry whe
 
 ---
 
+## 2026-12-08 — Posts never expire (DEC-36)
+
+**Stage:** Branch `feat-posts-never-expire`.
+
+### Spec
+- Mica's posts from Nov 17–18 vanished after 7 days while the items were
+  still available, and she had to repost them. Decision: posts never expire.
+  An open post stays until the owner chooses someone, withdraws it, or an
+  admin removes it. Same rule for Donación and Pedido.
+- Replaces the 2026-12-01 plan (30-day expiry, `Volver a publicar`,
+  `Vence pronto` alert), which was never merged.
+
+### Done
+- `createPost` stores `expires_at` NULL. `expireOpenPosts`, `shouldExpire`,
+  the `expire` transition, the cron call and `/api/jobs/expire-posts` are gone.
+  `canTransition` returns false for unknown transition names.
+- Migration `0010_posts_never_expire.sql` clears `expires_at` on open posts.
+  Posts already `expired` are left alone (`Venció` still shows on them).
+- Seed: open posts have no `expires_at`; `post-to-expire` → `post-old-open`.
+- Tests: unit (no expire transition; legacy expired → only remove) and e2e
+  `posts never expire (DEC-36)` replaces the expiry rule test.
+- SRD v0.8 (POST-06, §7.3, §7.5, §9, §10, §11, §12.2), DEC-36, CSV, AGENTS.md.
+
+### Next owner
+Run `npm run db:migrate:remote`, then `npm run deploy` (usual order). The
+migration alone already stops the old hourly job from expiring today's open
+posts, since it only expires posts that have a date. Then check on a device
+that an older open post is still in the feed.
+
+### Open
+- Feed and search show at most 50 posts with no pagination. With no expiry,
+  posts past the 50 newest will drop out of the feed once there are more than
+  50 open ones in a district.
+- Old posts already `expired` were not reopened. Decide whether owners should
+  be able to reopen them.
+
+---
+
 ## 2026-11-30 — No dark flash from the menu or Términos (DEC-35)
 
 **Stage:** Branch `fix-no-dark-flash`.

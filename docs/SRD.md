@@ -1,6 +1,6 @@
 # Barrio: Solution Requirements Document (SRD)
 
-**Version:** v0.7.3 | **Date:** November 18, 2026 | **Status:** M0 to M9 built; NOTIF push send verified on iPhone (home screen). Phase 0 not launched. Next: Phase 0 launch ops, then M10 before Phase 1 (section 13)
+**Version:** v0.8 | **Date:** December 8, 2026 | **Status:** M0 to M9 built; NOTIF push send verified on iPhone (home screen). Phase 0 not launched. Next: Phase 0 launch ops, then M10 before Phase 1 (section 13)
 **Owner:** Micaela (Mica) Blondet, product | **Builders:** Mica + coding agents (Cursor)
 **Source of truth:** this file (`docs/SRD.md`) in the repo. Any hosted copy (Claude Doc, Google Doc) is an export. Companion docs: `docs/README.md`.
 **Adapted from:** the Valere SRD template, trimmed for a solo, agent-built side project.
@@ -33,6 +33,7 @@
 | v0.7.1 | 2026-11-17 | **Landing CTAs + brand home (LAND-01, NAV-03).** When Google is configured: primary `Regístrate con Google`, secondary text link `¿Ya tienes cuenta? Inicia sesión` (same Google start; keep `?codigo=` and return path). Stub auth label `Continuar (prueba local)`. Headline comma: `Lo que sobra en una casa o depa, le falta a otro`. NAV-03: `Barrio` wordmark links to `/app`, aria `Barrio, ir a Inicio`. |
 | v0.7.2 | 2026-11-17 | **Busca type tags (SRCH-01).** Each Busca result card shows a small `Regalo` or `Pido` tag (post type). Inicio feed cards stay unchanged (tabs already name the type). |
 | v0.7.3 | 2026-11-18 | **Visible labels Donación / Pedido (DEC-34).** UI and quoted labels use `Donación` / `Pedido` (tabs `Donaciones` / `Pedidos`); status gender agrees on donaciones. Internal type values stay `regalo` / `pido`. LAND-01 section title → `Una lista de donaciones`. |
+| v0.8 | 2026-12-08 | **Posts never expire (DEC-36).** POST-06 rewritten: an open post stays open until the owner chooses someone, withdraws it, or an admin removes it. `open → expired` removed from §7.3; expiry job and `/api/jobs/expire-posts` removed; new posts store `expires_at` NULL; migration `0010` clears it on open posts. `expired` stays only as a legacy status on old posts. `post_expired` no longer recorded. Applies to Donación and Pedido. |
 
 ---
 
@@ -191,10 +192,11 @@ Terminology (use consistently in code and UI):
 
 ### 7.3 Post state machine
 `open` → `chosen` → `delivered`
-`open` → `expired` (7 days after creation with no choice)
 `open` or `chosen` → `withdrawn` (owner cancels)
 `any` → `removed` (admin only)
 `chosen` → `closed` (14 days after choice with no delivery; not counted as a handoff; see DEC-19)
+
+**Posts never expire (DEC-36).** An `open` post stays open until the owner chooses someone, withdraws it, or an admin removes it. `expired` is a legacy status: posts created before DEC-36 may have it, nothing produces it now, and only `removed` can follow it.
 
 Only the transitions above are legal. All transitions go through one module (`postStateMachine`) with unit tests. UI never writes status directly.
 
@@ -204,7 +206,7 @@ A response is `not_chosen` when another response is chosen on the same post. A u
 
 ### 7.5 Rules shared by Regalo and Pido (single rule set)
 - Max **7 active responses** per post. If one is withdrawn, the slot reopens.
-- Posts **auto-expire 7 days after creation** if no response is chosen.
+- Posts **never expire** (DEC-36). They leave the feed only when the poster chooses someone, withdraws the post, or an admin removes it.
 - The **poster chooses** the response. Not first-come, first-served.
 - Responders show **name and district** (from their profile) before sending a response.
 - A user needs a **WhatsApp number on their profile** to post or respond.
@@ -237,7 +239,7 @@ A response is `not_chosen` when another response is chosen on the same post. A u
 | POST-03 | P0 | Post detail screen: photos, title, description, district, poster's name, status, age, and the actions allowed to this viewer. **No category** (DEC-28). | Own posts show `Ver ofertas` / `Ver interesados`. Posts of others show the response button (RESP-01). Closed states show a status label instead. |
 | POST-04 | P0 | Feed with two tabs: `Donaciones` and `Pedidos` (DEC-34). Newest first. Default filter: the viewer's district. **No category chips** (DEC-28). Only `open` posts are listed. Each **card shows only:** first photo (placeholder if a Pedido has none), title, **district name** (e.g. Barranco; DEC-31), poster's **first name**, and age as `hace X min` / `hace X h` / `hace 1 día` / `hace X días`. | A `chosen`, `delivered`, `expired`, `withdrawn` or `removed` post is not in the feed. Card has no category and no barrio. |
 | POST-05 | P0 | Owner can **withdraw** a post while `open` or `chosen`. | The status becomes `withdrawn`, the post leaves the feed, and active responses become `not_chosen`. |
-| POST-06 | P0 | Posts **expire 7 days after creation** if still `open` (scheduled job). | A post created 7 days ago with no choice becomes `expired` within one job cycle. A `chosen` post is not expired. |
+| POST-06 | P0 | Posts **never expire** (DEC-36, replaces the 7-day expiry). An `open` post stays in the feed until the owner chooses someone (RESP-07), withdraws it (POST-05), or an admin removes it. | **Given** an open post with no choice, created any time ago **Then** it is still `open`, in the feed and in search. New posts store `expires_at` NULL. No scheduled job changes a post to `expired`. |
 | POST-07 | P1 | `Mis publicaciones` list (all statuses). | Shows the user's posts with status. |
 | POST-08 | — | **Retired (DEC-28).** Was: fixed category list required on create. ID kept for traceability. Categories are removed from the product UI; the DB column remains with a fixed default. | N/A — do not build category chips, form fields, card labels, detail labels, public-page category, or search hints that mention category. |
 
@@ -337,14 +339,14 @@ Responding is **"Me interesa"** on a Regalo and **"Yo tengo"** on a Pido. One en
 | Public repo | The repo is public. Nothing personal or secret goes in any committed file, including `wrangler.toml` (emails, IDs of real people, keys). |
 | Privacy | Collect only: Google name and email, WhatsApp number, district, photos the user uploads. Numbers revealed per HAND-02 only. Account deletion per PROF-04. |
 | Cost | Run on **Cloudflare free plans**. Confirm free-plan limits for Workers, D1, R2 and Cron Triggers during setup (OQ-03). Must work within them for the pilot. |
-| Reliability | Scheduled jobs (expiry, nudge) are idempotent. |
+| Reliability | Scheduled jobs (nudge) are idempotent. |
 | Language | All UI copy in `es-PE`, kept in one copy file per app (`src/copy/es-PE.ts`; from M10 also `admin/src/copy/es-PE.ts`), never hard-coded in components. |
 
 ---
 
 ## 10. Analytics and metric definitions (ANLY-01)
 
-Record these events (table `events`): `user_signed_up` (with `via_invite`), `post_form_opened` (type), `post_created` (type), `response_created`, `response_withdrawn`, `response_chosen`, `handoff_delivered`, `handoff_received_confirmed`, `post_expired`, `nudge_sent`, `share_clicked`, `public_page_viewed`, `report_created`, `disc_answered`, and from the admin portal `admin_action` (ADMIN-06; excluded from all user metrics).
+Record these events (table `events`): `user_signed_up` (with `via_invite`), `post_form_opened` (type), `post_created` (type), `response_created`, `response_withdrawn`, `response_chosen`, `handoff_delivered`, `handoff_received_confirmed`, `post_expired` (legacy, not recorded since DEC-36), `nudge_sent`, `share_clicked`, `public_page_viewed`, `report_created`, `disc_answered`, and from the admin portal `admin_action` (ADMIN-06; excluded from all user metrics).
 
 **Definitions (ADMIN-03 computes these):**
 - **Signed-up accounts:** count of users with `deleted_at` null.
@@ -371,7 +373,7 @@ Defaults, matching the code as built. A coding agent may propose a different opt
 | End-user auth | Google OIDC in `worker/auth/google.ts`, signed host-only cookie sessions in `worker/session.ts` | No password storage. No SMS, no Twilio |
 | Admin auth | Phase 0: AUTH-04 (M8 version). From M10: **Cloudflare Access** (Zero Trust free plan, up to 50 users) + JWT and allowlist check in `barrio-admin` | No admin login screen to build |
 | Notifications | **Web Push (VAPID)** + in-app inbox | iOS needs the PWA installed |
-| Jobs | **Cron Triggers** on `barrio` only | Expiry and nudge, idempotent |
+| Jobs | **Cron Triggers** on `barrio` only | 48h nudge, idempotent (no expiry job since DEC-36) |
 | Source control and CI | **GitHub** (public repo) + GitHub Actions (`.github/workflows/ci.yml`: type-check, unit tests, build, Playwright e2e) | M10 adds the admin build and tests to CI. Deploys stay manual (`npm run deploy`, and `npm run deploy:admin` from M10) |
 | Dev environment | **Cursor** | Rules in `AGENTS.md`; prompts in `docs/cursor-prompts.md` |
 
@@ -458,7 +460,7 @@ Parkside rules that apply to Barrio:
 5. Changed behavior is reflected in `docs/SRD.md` (with a changelog line) if the requirement itself changed.
 
 ### 12.2 E2E tests (Playwright, run in GitHub Actions)
-The **core loop** must have e2e coverage: (1) sign in with a test user, (2) create Regalo with photo, (3) another user responds, (4) owner chooses, (5) both see the WhatsApp link, (6) giver marks `Entregado`. Plus the same for Pido, and these rule tests: cap of 7 and slot reopening, withdraw, expiry, 48h nudge fires once, public page shows no number. **AUTH-05:** menu `Invitar a alguien` → `wa.me` with code; `/entrar?codigo=` prefills invite; item hidden when invites required and no active code.
+The **core loop** must have e2e coverage: (1) sign in with a test user, (2) create Regalo with photo, (3) another user responds, (4) owner chooses, (5) both see the WhatsApp link, (6) giver marks `Entregado`. Plus the same for Pido, and these rule tests: cap of 7 and slot reopening, withdraw, posts never expire (DEC-36), 48h nudge fires once, public page shows no number. **AUTH-05:** menu `Invitar a alguien` → `wa.me` with code; `/entrar?codigo=` prefills invite; item hidden when invites required and no active code.
 
 **Admin smoke test (M10):** with a simulated Access identity (a locally signed test JWT, or Wrangler's local Access simulation), an admin removes a post in the admin portal and the post disappears from the end-user feed and public page; an `admin_action` event exists.
 
