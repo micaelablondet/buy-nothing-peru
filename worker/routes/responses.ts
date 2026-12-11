@@ -479,6 +479,7 @@ export async function enrichPostActions(
 
   return {
     canWithdraw: isOwner && (post.status === "open" || post.status === "chosen"),
+    canReopen: isOwner && post.status === "expired",
     showOwnerResponses: isOwner && post.status === "open",
     showRespond: !isOwner && post.status === "open" && !myActive && !capped,
     alreadyResponded: !isOwner && post.status === "open" && myActive,

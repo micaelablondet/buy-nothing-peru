@@ -209,6 +209,7 @@ export const copy = {
     },
     yaResuelto: "Ya resuelto",
     vencio: "Venció",
+    reopen: "Volver a publicar",
   },
 
   respond: {

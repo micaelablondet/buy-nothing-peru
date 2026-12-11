@@ -5,7 +5,7 @@ export type PostStatus =
   | "chosen"
   | "delivered"
   | "withdrawn"
-  /** Legacy (DEC-36): no longer produced; posts made before DEC-36 may still have it. */
+  /** Legacy (DEC-36): no longer produced; posts made before DEC-36 may still have it. The owner can reopen it (POST-09). */
   | "expired"
   | "removed"
   | "closed";
@@ -14,6 +14,7 @@ export type PostTransition =
   | "choose"
   | "deliver"
   | "withdraw"
+  | "reopen"
   | "remove"
   | "close_stale_chosen";
 
@@ -21,6 +22,7 @@ const ALLOWED: Record<PostTransition, ReadonlyArray<PostStatus>> = {
   choose: ["open"],
   deliver: ["chosen"],
   withdraw: ["open", "chosen"],
+  reopen: ["expired"],
   remove: ["open", "chosen", "delivered", "withdrawn", "expired", "closed"],
   close_stale_chosen: ["chosen"],
 };
@@ -29,6 +31,7 @@ const RESULT: Record<PostTransition, PostStatus> = {
   choose: "chosen",
   deliver: "delivered",
   withdraw: "withdrawn",
+  reopen: "open",
   remove: "removed",
   close_stale_chosen: "closed",
 };
