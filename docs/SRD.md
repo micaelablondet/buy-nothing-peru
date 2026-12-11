@@ -1,6 +1,6 @@
 # Barrio: Solution Requirements Document (SRD)
 
-**Version:** v0.8 | **Date:** December 8, 2026 | **Status:** M0 to M9 built; NOTIF push send verified on iPhone (home screen). Phase 0 not launched. Next: Phase 0 launch ops, then M10 before Phase 1 (section 13)
+**Version:** v0.8.1 | **Date:** December 8, 2026 | **Status:** M0 to M9 built; NOTIF push send verified on iPhone (home screen). Phase 0 not launched. Next: Phase 0 launch ops, then M10 before Phase 1 (section 13)
 **Owner:** Micaela (Mica) Blondet, product | **Builders:** Mica + coding agents (Cursor)
 **Source of truth:** this file (`docs/SRD.md`) in the repo. Any hosted copy (Claude Doc, Google Doc) is an export. Companion docs: `docs/README.md`.
 **Adapted from:** the Valere SRD template, trimmed for a solo, agent-built side project.
@@ -34,6 +34,7 @@
 | v0.7.2 | 2026-11-17 | **Busca type tags (SRCH-01).** Each Busca result card shows a small `Regalo` or `Pido` tag (post type). Inicio feed cards stay unchanged (tabs already name the type). |
 | v0.7.3 | 2026-11-18 | **Visible labels Donación / Pedido (DEC-34).** UI and quoted labels use `Donación` / `Pedido` (tabs `Donaciones` / `Pedidos`); status gender agrees on donaciones. Internal type values stay `regalo` / `pido`. LAND-01 section title → `Una lista de donaciones`. |
 | v0.8 | 2026-12-08 | **Posts never expire (DEC-36).** POST-06 rewritten: an open post stays open until the owner chooses someone, withdraws it, or an admin removes it. `open → expired` removed from §7.3; expiry job and `/api/jobs/expire-posts` removed; new posts store `expires_at` NULL; migration `0010` clears it on open posts. `expired` stays only as a legacy status on old posts. `post_expired` no longer recorded. Applies to Donación and Pedido. |
+| v0.8.1 | 2026-12-08 | **Reopen expired posts (DEC-37).** New **POST-09**: the owner reopens an expired post with `Volver a publicar` (`expired → open`, event `post_reopened`). Migration `0011` reopens posts that expired under the old 7-day rule once, skipping any the owner later reposted with the same title. |
 
 ---
 
@@ -195,8 +196,9 @@ Terminology (use consistently in code and UI):
 `open` or `chosen` → `withdrawn` (owner cancels)
 `any` → `removed` (admin only)
 `chosen` → `closed` (14 days after choice with no delivery; not counted as a handoff; see DEC-19)
+`expired` → `open` (owner taps `Volver a publicar`, POST-09, DEC-37)
 
-**Posts never expire (DEC-36).** An `open` post stays open until the owner chooses someone, withdraws it, or an admin removes it. `expired` is a legacy status: posts created before DEC-36 may have it, nothing produces it now, and only `removed` can follow it.
+**Posts never expire (DEC-36).** An `open` post stays open until the owner chooses someone, withdraws it, or an admin removes it. `expired` is a legacy status: posts created before DEC-36 may have it and nothing produces it now. The owner can reopen it (POST-09) or an admin can remove it.
 
 Only the transitions above are legal. All transitions go through one module (`postStateMachine`) with unit tests. UI never writes status directly.
 
@@ -241,6 +243,7 @@ A response is `not_chosen` when another response is chosen on the same post. A u
 | POST-05 | P0 | Owner can **withdraw** a post while `open` or `chosen`. | The status becomes `withdrawn`, the post leaves the feed, and active responses become `not_chosen`. |
 | POST-06 | P0 | Posts **never expire** (DEC-36, replaces the 7-day expiry). An `open` post stays in the feed until the owner chooses someone (RESP-07), withdraws it (POST-05), or an admin removes it. | **Given** an open post with no choice, created any time ago **Then** it is still `open`, in the feed and in search. New posts store `expires_at` NULL. No scheduled job changes a post to `expired`. |
 | POST-07 | P1 | `Mis publicaciones` list (all statuses). | Shows the user's posts with status. |
+| POST-09 | P0 | **Reopen an expired post** (DEC-37). On their own `expired` post the owner sees a primary `Volver a publicar` button. Tapping it reopens the post: status `open`, no expiry date, same post and photos, original date kept. Active responses come back with it. | **Given** the owner on their expired post **When** they tap `Volver a publicar` **Then** the post is `open`, in the feed, shows `Retirar publicación`, and event `post_reopened` is recorded. Other users see no button and get 403 from the API. An open, chosen, withdrawn or removed post cannot be reopened (409). |
 | POST-08 | — | **Retired (DEC-28).** Was: fixed category list required on create. ID kept for traceability. Categories are removed from the product UI; the DB column remains with a fixed default. | N/A — do not build category chips, form fields, card labels, detail labels, public-page category, or search hints that mention category. |
 
 ### 8.3 Responses and choosing (RESP)
@@ -346,7 +349,7 @@ Responding is **"Me interesa"** on a Regalo and **"Yo tengo"** on a Pido. One en
 
 ## 10. Analytics and metric definitions (ANLY-01)
 
-Record these events (table `events`): `user_signed_up` (with `via_invite`), `post_form_opened` (type), `post_created` (type), `response_created`, `response_withdrawn`, `response_chosen`, `handoff_delivered`, `handoff_received_confirmed`, `post_expired` (legacy, not recorded since DEC-36), `nudge_sent`, `share_clicked`, `public_page_viewed`, `report_created`, `disc_answered`, and from the admin portal `admin_action` (ADMIN-06; excluded from all user metrics).
+Record these events (table `events`): `user_signed_up` (with `via_invite`), `post_form_opened` (type), `post_created` (type), `response_created`, `response_withdrawn`, `response_chosen`, `handoff_delivered`, `handoff_received_confirmed`, `post_expired` (legacy, not recorded since DEC-36), `post_reopened` (POST-09), `nudge_sent`, `share_clicked`, `public_page_viewed`, `report_created`, `disc_answered`, and from the admin portal `admin_action` (ADMIN-06; excluded from all user metrics).
 
 **Definitions (ADMIN-03 computes these):**
 - **Signed-up accounts:** count of users with `deleted_at` null.
@@ -460,7 +463,7 @@ Parkside rules that apply to Barrio:
 5. Changed behavior is reflected in `docs/SRD.md` (with a changelog line) if the requirement itself changed.
 
 ### 12.2 E2E tests (Playwright, run in GitHub Actions)
-The **core loop** must have e2e coverage: (1) sign in with a test user, (2) create Regalo with photo, (3) another user responds, (4) owner chooses, (5) both see the WhatsApp link, (6) giver marks `Entregado`. Plus the same for Pido, and these rule tests: cap of 7 and slot reopening, withdraw, posts never expire (DEC-36), 48h nudge fires once, public page shows no number. **AUTH-05:** menu `Invitar a alguien` → `wa.me` with code; `/entrar?codigo=` prefills invite; item hidden when invites required and no active code.
+The **core loop** must have e2e coverage: (1) sign in with a test user, (2) create Regalo with photo, (3) another user responds, (4) owner chooses, (5) both see the WhatsApp link, (6) giver marks `Entregado`. Plus the same for Pido, and these rule tests: cap of 7 and slot reopening, withdraw, posts never expire (DEC-36), owner reopens an expired post (POST-09), 48h nudge fires once, public page shows no number. **AUTH-05:** menu `Invitar a alguien` → `wa.me` with code; `/entrar?codigo=` prefills invite; item hidden when invites required and no active code.
 
 **Admin smoke test (M10):** with a simulated Access identity (a locally signed test JWT, or Wrangler's local Access simulation), an admin removes a post in the admin portal and the post disappears from the end-user feed and public page; an `admin_action` event exists.
 

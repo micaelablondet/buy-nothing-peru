@@ -12,6 +12,7 @@ import {
   setDiscAnswer,
   validatePostInput,
   withdrawPost,
+  reopenPost,
   type PostRow,
 } from "../db/posts";
 import { findResponseById } from "../db/responses";
@@ -324,6 +325,37 @@ export function registerPostRoutes(app: Hono<AppEnv>) {
         409,
       );
     }
+    const photos = await listPhotosForPost(c.env.DB, result.post.id);
+    return c.json(await serializePost(c.env.DB, result.post, photos, session));
+  });
+
+  /** POST-09: owner reopens an expired post (DEC-37). */
+  app.post("/api/posts/:id/reopen", async (c) => {
+    const session = await requireSession(c);
+    if (!session) {
+      return c.json({ error: "unauthorized" }, 401);
+    }
+    const nowIso = new Date().toISOString();
+    const result = await reopenPost(c.env.DB, c.req.param("id"), session.id);
+    if (!result.ok) {
+      if (result.error === "not_found") {
+        return c.json({ error: "not_found" }, 404);
+      }
+      if (result.error === "forbidden") {
+        return c.json({ error: "forbidden" }, 403);
+      }
+      return c.json(
+        { error: "illegal_transition", message: "Esta publicación ya no se puede volver a publicar." },
+        409,
+      );
+    }
+    await recordEvent(c.env.DB, {
+      id: crypto.randomUUID(),
+      userId: session.id,
+      name: "post_reopened",
+      props: { postId: result.post.id, type: result.post.type },
+      nowIso,
+    });
     const photos = await listPhotosForPost(c.env.DB, result.post.id);
     return c.json(await serializePost(c.env.DB, result.post, photos, session));
   });

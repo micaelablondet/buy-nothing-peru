@@ -288,6 +288,44 @@ export async function withdrawPost(
   return { ok: true, post: updated };
 }
 
+/**
+ * POST-09: the owner reopens an expired post (DEC-37). It goes back to `open`
+ * with no expiry date. Active responses on it were never closed, so the people
+ * who were interested are still there for the owner to choose from.
+ */
+export async function reopenPost(
+  db: D1Database,
+  postId: string,
+  actorId: string,
+): Promise<
+  | { ok: true; post: PostRow }
+  | { ok: false; error: "not_found" | "forbidden" | "illegal_transition" }
+> {
+  const post = await findPostById(db, postId);
+  if (!post) {
+    return { ok: false, error: "not_found" };
+  }
+  if (post.author_id !== actorId) {
+    return { ok: false, error: "forbidden" };
+  }
+  const next = applyPostTransition(post.status, "reopen");
+  if (!next.ok) {
+    return { ok: false, error: "illegal_transition" };
+  }
+  await db
+    .prepare(
+      `UPDATE posts SET status = ?, expires_at = NULL
+       WHERE id = ? AND status = ?`,
+    )
+    .bind(next.to, postId, post.status)
+    .run();
+  const updated = await findPostById(db, postId);
+  if (!updated) {
+    return { ok: false, error: "not_found" };
+  }
+  return { ok: true, post: updated };
+}
+
 /** SAFE-03: admin remove via postStateMachine only. */
 export async function removePost(
   db: D1Database,

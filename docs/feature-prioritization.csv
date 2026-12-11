@@ -16,6 +16,7 @@ POST-05,Posts,Withdraw post,Owner withdraws while open or chosen,Giver / Asker,M
 POST-06,Posts,Posts never expire,Open posts stay open until chosen withdrawn or removed; no expiry job,System,Must,Phase 0,S,SRD,POST-01,8.2,built,DEC-36 replaces 7-day expiry
 POST-07,Posts,Mis publicaciones,List of the user's posts across all statuses,Neighbor,Should,Phase 0,S,SRD,POST-01,8.2,built,P1 in SRD; shipped in M2
 POST-08,Posts,Categories (retired),Retired DEC-28 — ID kept; no UI; DB column default Otros,Neighbor,—,Phase 0,—,SRD,POST-01,8.2,retired,DEC-28
+POST-09,Posts,Reopen expired post,Owner taps Volver a publicar on an expired post; it goes back to open with no expiry and keeps active responses,Giver,Must,Phase 0,S,SRD,POST-06,8.2,built,DEC-37; migration 0011 reopens old expired posts once
 RESP-01,Responses,Response bottom sheet,Filled primary Me interesa / Yo tengo sheet with note name district; optional photo on Pido,Neighbor,Must,Phase 0,M,SRD,POST-03,8.3,built,
 RESP-02,Responses,Create response,Confirm adds response notifies poster; one active response per user per post,Neighbor,Must,Phase 0,M,SRD,RESP-01; NOTIF-03,8.3,built,
 RESP-03,Responses,Withdraw response,Responder withdraws; slot reopens,Neighbor,Must,Phase 0,S,SRD,RESP-02,8.3,built,

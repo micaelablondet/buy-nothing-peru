@@ -224,6 +224,7 @@ export type PostSummary = {
   photos: { id: string; position: number; url: string }[];
   actions: {
     canWithdraw: boolean;
+    canReopen: boolean;
     showOwnerResponses: boolean;
     showRespond: boolean;
     alreadyResponded: boolean;
@@ -336,6 +337,19 @@ export async function withdrawPost(id: string): Promise<PostSummary> {
   const data = await parseJson<PostSummary & { message?: string }>(res);
   if (!res.ok) {
     throw new Error(data.message || "withdraw_failed");
+  }
+  return data;
+}
+
+/** POST-09: owner reopens an expired post. */
+export async function reopenPost(id: string): Promise<PostSummary> {
+  const res = await fetch(`/api/posts/${id}/reopen`, {
+    method: "POST",
+    credentials: "include",
+  });
+  const data = await parseJson<PostSummary & { message?: string }>(res);
+  if (!res.ok) {
+    throw new Error(data.message || "reopen_failed");
   }
   return data;
 }

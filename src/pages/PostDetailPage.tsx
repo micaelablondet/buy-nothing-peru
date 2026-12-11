@@ -18,6 +18,7 @@ import {
   fetchPost,
   withdrawMyResponse,
   withdrawPost,
+  reopenPost,
   type PostSummary,
 } from "@/lib/api";
 import { postStatusLabel } from "@/lib/postStatusLabel";
@@ -86,6 +87,18 @@ export function PostDetailPage() {
     setBusy(true);
     try {
       setPost(await withdrawPost(post.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : copy.errors.network);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onReopen = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setPost(await reopenPost(post.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.errors.network);
     } finally {
@@ -199,6 +212,17 @@ export function PostDetailPage() {
         <p className="post-detail__status">
           {post.status === "expired" ? copy.post.vencio : copy.post.yaResuelto}
         </p>
+      ) : null}
+
+      {actions?.canReopen ? (
+        <button
+          type="button"
+          className="btn-primary"
+          disabled={busy}
+          onClick={() => void onReopen()}
+        >
+          {copy.post.reopen}
+        </button>
       ) : null}
 
       {actions?.canWithdraw ? (

@@ -4,9 +4,39 @@ Newest entry on top. Read this when you pick up the project; add a new entry whe
 
 ---
 
+## 2026-12-08 — Reopen expired posts (DEC-37, POST-09)
+
+**Stage:** Branch `feat-reopen-expired-posts`. Follows PR #33.
+
+### Spec
+- Owners can reopen a post that expired under the old 7-day rule. Every post
+  that expired in production was Mica's; she asked for them back.
+
+### Done
+- `reopen` transition (`expired → open`), `POST /api/posts/:id/reopen` (owner
+  only, records `post_reopened`), `Volver a publicar` button on the owner's
+  expired post. Original date kept, so the post sits where it was in the feed.
+- Migration `0011_reopen_expired_posts.sql` reopens every expired post once,
+  except when the same owner later posted the same title (a repost).
+- Tests: unit (reopen only from expired), new `e2e/reopen-expired.spec.ts`
+  (4 tests).
+- SRD v0.8.1 (POST-09, §7.3, §10, §12.2), DEC-37, CSV.
+
+### Next owner
+`npm run db:migrate:remote`, then `npm run deploy`. On a device: Mica's old
+expired posts are back in the feed, minus any she reposted with the same
+title. If a repost had a slightly different title, both copies show; withdraw
+one.
+
+### Open
+- Reopened posts keep their original date ("hace 3 semanas"). If they should
+  jump to the top of the feed, that needs a `published_at` column.
+
+---
+
 ## 2026-12-08 — Posts never expire (DEC-36)
 
-**Stage:** Branch `feat-posts-never-expire`.
+**Stage:** Merged in PR #33.
 
 ### Spec
 - Mica's posts from Nov 17–18 vanished after 7 days while the items were

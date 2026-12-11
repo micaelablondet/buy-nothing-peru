@@ -36,8 +36,16 @@ describe("postStateMachine (docs/SRD.md §7.3)", () => {
     expect(applyPostTransition("open", "expire" as PostTransition).ok).toBe(false);
   });
 
-  it("legacy expired posts can only be removed by an admin", () => {
+  it("expired posts can be reopened by the owner (POST-09) or removed", () => {
+    expect(applyPostTransition("expired", "reopen")).toMatchObject({ ok: true, to: "open" });
     expect(canTransition("expired", "remove")).toBe(true);
     expect(canTransition("expired", "withdraw")).toBe(false);
+  });
+
+  it("only expired posts can be reopened", () => {
+    expect(canTransition("open", "reopen")).toBe(false);
+    expect(canTransition("withdrawn", "reopen")).toBe(false);
+    expect(canTransition("removed", "reopen")).toBe(false);
+    expect(canTransition("delivered", "reopen")).toBe(false);
   });
 });
